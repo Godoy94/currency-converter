@@ -1,0 +1,24 @@
+# Dependências
+node_modules/
+
+# Saídas de build e cache
+dist/
+dist-ssr/
+.angular/
+coverage/
+out-tsc/
+*.tsbuildinfo
+
+# Variáveis de ambiente e arquivos locais
+.env
+.env.*
+*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editores e sistema
+.idea/
+.DS_Store
+Thumbs.db
