@@ -1,0 +1,132 @@
+<div class="min-h-screen bg-gradient-to-br from-sky-50 via-white to-indigo-50">
+  <div class="mx-auto max-w-3xl px-4 py-10">
+    <header class="mb-8">
+      <p class="text-sm font-semibold uppercase tracking-widest text-sky-600">Câmbio</p>
+      <h1 class="text-4xl font-black tracking-tight text-slate-900">Conversor de Moedas</h1>
+      <p class="mt-2 text-slate-600">Cotações comerciais atualizadas pela AwesomeAPI.</p>
+    </header>
+
+    <main class="space-y-6">
+      <section aria-labelledby="conversor-titulo" class="rounded-3xl bg-white p-6 shadow-lg shadow-sky-100 ring-1 ring-slate-200">
+        <h2 id="conversor-titulo" class="sr-only">Converter valor</h2>
+        <form (submit)="$event.preventDefault()" novalidate class="space-y-4">
+          <div>
+            <label for="amount" class="text-sm font-medium text-slate-600">Valor</label>
+            <div class="relative mt-1">
+              <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-xl">{{ fromCurrency().flag }}</span>
+              <input
+                id="amount"
+                inputmode="decimal"
+                [value]="amount()"
+                (input)="onAmount($event)"
+                [attr.aria-invalid]="error() ? true : null"
+                [attr.aria-describedby]="error() ? 'amount-erro' : null"
+                class="w-full rounded-xl border border-slate-300 py-3 pl-12 pr-4 text-2xl font-bold text-slate-900 outline-none transition focus:border-sky-500 focus:ring-4 focus:ring-sky-100 aria-[invalid=true]:border-rose-400"
+              />
+            </div>
+            @if (error(); as message) {
+              <p id="amount-erro" class="mt-1 text-sm text-rose-600">{{ message }}</p>
+            }
+          </div>
+
+          <div class="flex flex-col items-stretch gap-3 sm:flex-row sm:items-end">
+            <div class="flex-1">
+              <label for="from" class="text-sm font-medium text-slate-600">De</label>
+              <select id="from" (change)="select('from', $event)" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:ring-4 focus:ring-sky-100">
+                @for (c of currencies; track c.code) {
+                  <option [value]="c.code" [selected]="c.code === from()">{{ c.flag }} {{ c.code }} · {{ c.name }}</option>
+                }
+              </select>
+            </div>
+            <button
+              type="button"
+              (click)="swap()"
+              aria-label="Inverter moedas"
+              title="Inverter moedas"
+              class="grid size-12 shrink-0 place-items-center self-center rounded-full border border-slate-300 bg-white text-xl text-sky-700 shadow-sm transition hover:rotate-180 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+            >⇄</button>
+            <div class="flex-1">
+              <label for="to" class="text-sm font-medium text-slate-600">Para</label>
+              <select id="to" (change)="select('to', $event)" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:ring-4 focus:ring-sky-100">
+                @for (c of currencies; track c.code) {
+                  <option [value]="c.code" [selected]="c.code === to()">{{ c.flag }} {{ c.code }} · {{ c.name }}</option>
+                }
+              </select>
+            </div>
+          </div>
+        </form>
+
+        <div class="mt-6 min-h-36 rounded-2xl bg-slate-50 p-5" aria-live="polite" [attr.aria-busy]="quotesState().status === 'loading'">
+          @switch (quotesState().status) {
+            @case ('loading') {
+              <p role="status" class="flex items-center gap-3 text-slate-500">
+                <span aria-hidden="true" class="size-5 animate-spin rounded-full border-2 border-sky-200 border-t-sky-600"></span>
+                Buscando cotação…
+              </p>
+            }
+            @case ('error') {
+              <div role="alert" class="text-rose-700">
+                <p class="font-semibold">Não consegui buscar a cotação.</p>
+                <p class="text-sm">{{ quotesError() }}</p>
+                <button
+                  type="button"
+                  (click)="retry()"
+                  class="mt-3 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+                >Tentar de novo</button>
+              </div>
+            }
+          }
+          @if (conversion(); as c) {
+            <div data-testid="result">
+              @if (c.converted) {
+                <p class="text-sm text-slate-500">{{ c.original }} {{ fromCurrency().name.toLowerCase() }} =</p>
+                <p class="mt-1 text-4xl font-black tracking-tight text-slate-900 tabular-nums" data-testid="converted">{{ c.converted }}</p>
+              } @else {
+                <p class="text-slate-500">Digite um valor para ver a conversão.</p>
+              }
+              <div class="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-600">
+                <p data-testid="rate">{{ c.rate }}</p>
+                <p>{{ c.inverse }}</p>
+              </div>
+              <p class="mt-2 text-xs text-slate-400" data-testid="updated">{{ c.updated }}</p>
+            </div>
+          }
+        </div>
+
+        @if (quotesState().status === 'ready' && !sameCurrency()) {
+          <button type="button" (click)="retry()" class="mt-3 text-sm font-medium text-sky-700 hover:underline focus-visible:outline-2 focus-visible:outline-sky-500">
+            ↻ Atualizar cotação
+          </button>
+        }
+      </section>
+
+      @if (!sameCurrency()) {
+        <section aria-labelledby="historico-titulo" class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+          <h2 id="historico-titulo" class="font-bold text-slate-900">
+            Últimos dias · {{ fromCurrency().flag }} {{ from() }} → {{ toCurrency().flag }} {{ to() }}
+          </h2>
+          <div class="mt-4">
+            @switch (historyState().status) {
+              @case ('loading') {
+                <p class="text-sm text-slate-500">Carregando histórico…</p>
+              }
+              @case ('error') {
+                <p class="text-sm text-rose-600" data-testid="history-error">
+                  Não foi possível carregar o histórico. {{ historyError() }}
+                </p>
+              }
+              @case ('ready') {
+                <app-history-chart [from]="from()" [to]="to()" [history]="historyData()" />
+              }
+            }
+          </div>
+        </section>
+      }
+    </main>
+
+    <footer class="mt-8 text-center text-xs text-slate-400">
+      Valores de referência (cotação comercial de compra). Fonte:
+      <a href="https://docs.awesomeapi.com.br/api-de-moedas" class="underline hover:text-slate-600">AwesomeAPI</a>.
+    </footer>
+  </div>
+</div>
